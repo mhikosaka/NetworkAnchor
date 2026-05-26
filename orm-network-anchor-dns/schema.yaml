@@ -1,0 +1,283 @@
+schemaVersion: 1.1.0
+version: "20260525-8"
+locale: "en"
+title: "Network Anchor DNS Hub para Oracle Exadata DB@Azure"
+description: "Deploy de VCN HUB, DRG, LPGs, DNS endpoints, NSGs e regras de resolver para resolucao DNS dinamica entre Exadata DB@Azure e DNS do cliente."
+
+variableGroups:
+  - title: "Destino OCI"
+    variables:
+      - region
+      - resource_prefix
+  - title: "Redes Existentes"
+    variables:
+      - anchor_compartment_ocid
+      - anchor_vcn_id
+      - anchor_subnet_id
+      - exadata_compartment_ocid
+      - exadata_vcn_id
+      - exadata_client_subnet_id
+  - title: "HUB"
+    variables:
+      - hub_compartment_ocid
+      - hub_vcn_display_name
+      - hub_vcn_cidr_block
+      - hub_vcn_dns_label
+      - hub_drg_display_name
+      - anchor_to_hub_lpg_display_name
+      - exadata_to_hub_lpg_display_name
+      - hub_to_anchor_lpg_display_name
+      - hub_to_exadata_lpg_display_name
+      - hub_drg_attachment_display_name
+  - title: "DNS Resolver"
+    variables:
+      - customer_dns_server_ip
+      - customer_domains
+      - additional_customer_dns_forward_rules
+      - create_exadata_forward_endpoint
+      - exadata_forward_endpoint_name
+      - exadata_forwarder_ip
+  - title: "NSGs DNS"
+    variables:
+      - create_managed_nsgs
+      - anchor_listener_nsg_id
+      - anchor_forward_nsg_id
+      - exadata_forward_nsg_id
+      - exadata_dns_source_cidrs
+      - anchor_listener_allowed_source_cidrs
+      - additional_anchor_listener_source_cidrs
+      - anchor_forward_allowed_destination_cidrs
+      - exadata_forward_allowed_destination_cidrs
+  - title: "Preservacao DNS"
+    variables:
+      - preserve_existing_resolver_rules
+      - preserve_existing_anchor_attached_views
+  - title: "Tags"
+    variables:
+      - freeform_tags
+      - defined_tags
+
+variables:
+  region:
+    type: oci:identity:region:name
+    required: true
+    title: "Regiao"
+  compartment_ocid:
+    type: oci:identity:compartment:id
+    required: false
+    visible: false
+    title: "Compartimento do Stack"
+  hub_compartment_ocid:
+    type: oci:identity:compartment:id
+    required: true
+    title: "Compartimento da VCN HUB"
+    description: "Compartimento onde serao criados a VCN HUB, DRG, LPGs do lado HUB e route tables da HUB."
+  resource_prefix:
+    type: string
+    required: true
+    title: "Prefixo dos Recursos"
+
+  anchor_compartment_ocid:
+    type: oci:identity:compartment:id
+    required: true
+    title: "Compartimento do Network Anchor"
+  anchor_vcn_id:
+    type: oci:core:vcn:id
+    required: true
+    title: "VCN do Network Anchor"
+    dependsOn:
+      compartmentId: anchor_compartment_ocid
+  anchor_subnet_id:
+    type: oci:core:subnet:id
+    required: true
+    title: "Subnet primary do Network Anchor"
+    dependsOn:
+      compartmentId: anchor_compartment_ocid
+      vcnId: anchor_vcn_id
+  exadata_compartment_ocid:
+    type: oci:identity:compartment:id
+    required: true
+    title: "Compartimento do Exadata DB@Azure"
+  exadata_vcn_id:
+    type: oci:core:vcn:id
+    required: true
+    title: "VCN Exadata DB@Azure"
+    dependsOn:
+      compartmentId: exadata_compartment_ocid
+  exadata_client_subnet_id:
+    type: oci:core:subnet:id
+    required: true
+    title: "Subnet client/primary do Exadata"
+    dependsOn:
+      compartmentId: exadata_compartment_ocid
+      vcnId: exadata_vcn_id
+
+  hub_vcn_display_name:
+    type: string
+    required: true
+    title: "Nome da VCN HUB"
+  hub_vcn_cidr_block:
+    type: string
+    required: true
+    title: "CIDR da VCN HUB"
+    description: "Nao deve sobrepor a subnet primary do Network Anchor, subnet client do Exadata ou redes Azure/on-prem."
+  hub_vcn_dns_label:
+    type: string
+    required: true
+    title: "DNS Label da VCN HUB"
+  hub_drg_display_name:
+    type: string
+    required: true
+    title: "Nome do DRG HUB"
+  anchor_to_hub_lpg_display_name:
+    type: string
+    required: false
+    title: "Nome LPG Anchor para HUB"
+    description: "Vazio usa resource_prefix-anchor-to-hub."
+  exadata_to_hub_lpg_display_name:
+    type: string
+    required: false
+    title: "Nome LPG Exadata para HUB"
+    description: "Vazio usa resource_prefix-exadata-to-hub."
+  hub_to_anchor_lpg_display_name:
+    type: string
+    required: false
+    title: "Nome LPG HUB para Anchor"
+    description: "Vazio usa resource_prefix-hub-to-anchor."
+  hub_to_exadata_lpg_display_name:
+    type: string
+    required: false
+    title: "Nome LPG HUB para Exadata"
+    description: "Vazio usa resource_prefix-hub-to-exadata."
+  hub_drg_attachment_display_name:
+    type: string
+    required: false
+    title: "Nome Attachment HUB no DRG"
+    description: "Vazio usa resource_prefix-hub-vcn-attachment."
+
+  customer_dns_server_ip:
+    type: string
+    required: false
+    title: "IP DNS Cliente - Modo Simples"
+    description: "Use junto com Dominios do Cliente quando todos os dominios apontarem para o mesmo DNS."
+  customer_domains:
+    type: string
+    required: false
+    title: "Dominios do Cliente - Modo Simples"
+    description: "Informe um ou mais dominios separados por virgula ou quebra de linha. Exemplo: corp.example.com, app.example.com"
+  customer_dns_forward_rules:
+    type: string
+    required: false
+    visible: false
+    title: "Regras DNS Legadas em JSON"
+  additional_customer_dns_forward_rules:
+    type: list
+    valueType: additional_customer_dns_forward_rule
+    required: false
+    title: "Regras DNS Adicionais"
+    description: "Clique em Add para criar regras adicionais com dominios e IP de servidor DNS de destino. O modo simples acima continua ativo."
+  additional_customer_dns_forward_rule:
+    type: object
+    visible: false
+    attributes:
+      - additionalRuleDomains
+      - additionalRuleDestinationIp
+  additionalRuleDomains:
+    type: string
+    actualName: domains
+    visible: false
+    title: "Dominios"
+    description: "Dominios separados por virgula ou quebra de linha. Exemplo: lab.example.com, branch.example.com"
+  additionalRuleDestinationIp:
+    type: string
+    actualName: destination_ip
+    visible: false
+    title: "IP DNS Destino"
+    description: "IP do servidor DNS do cliente para os dominios desta regra."
+
+  create_exadata_forward_endpoint:
+    type: boolean
+    required: true
+    title: "Criar Forwarder no Exadata"
+  exadata_forward_endpoint_name:
+    type: string
+    required: true
+    title: "Nome Forwarder Exadata"
+  exadata_forwarder_ip:
+    type: string
+    required: false
+    title: "IP Forwarder Exadata"
+  create_managed_nsgs:
+    type: boolean
+    required: true
+    title: "Criar NSG do Forwarder Exadata"
+  anchor_listener_nsg_id:
+    type: oci:core:nsg:id
+    required: false
+    title: "NSG Listener Anchor Existente"
+    description: "Opcional. Se vazio, o stack usa o primeiro NSG anexado ao endpoint listener existente do Anchor."
+    dependsOn:
+      compartmentId: anchor_compartment_ocid
+      vcnId: anchor_vcn_id
+  anchor_forward_nsg_id:
+    type: oci:core:nsg:id
+    required: false
+    title: "NSG Forwarder Anchor Existente"
+    description: "Opcional. Se vazio, o stack usa o primeiro NSG anexado ao endpoint forwarder existente do Anchor."
+    dependsOn:
+      compartmentId: anchor_compartment_ocid
+      vcnId: anchor_vcn_id
+  exadata_forward_nsg_id:
+    type: oci:core:nsg:id
+    required: false
+    title: "NSG Forwarder Exadata Existente"
+    dependsOn:
+      compartmentId: exadata_compartment_ocid
+      vcnId: exadata_vcn_id
+  exadata_dns_source_cidrs:
+    type: string
+    required: false
+    title: "CIDRs Exadata Autorizados"
+    description: "Separados por virgula ou quebra de linha. Vazio usa automaticamente o CIDR da subnet client/primary do Exadata selecionada."
+  anchor_listener_allowed_source_cidrs:
+    type: string
+    required: false
+    title: "CIDRs Permitidos no Listener Anchor"
+    description: "Separados por virgula ou quebra de linha. Vazio usa automaticamente DNS do cliente /32, CIDRs Exadata e CIDRs adicionais."
+  additional_anchor_listener_source_cidrs:
+    type: string
+    required: false
+    title: "CIDRs Adicionais no Listener Anchor"
+  anchor_forward_allowed_destination_cidrs:
+    type: string
+    required: false
+    title: "Destinos Permitidos no Forwarder Anchor"
+    description: "Separados por virgula ou quebra de linha. Vazio usa automaticamente os IPs DNS de destino das regras como /32."
+  exadata_forward_allowed_destination_cidrs:
+    type: string
+    required: false
+    title: "Destinos Permitidos no Forwarder Exadata"
+    description: "Separados por virgula ou quebra de linha. Vazio usa automaticamente o IP do listener existente do Network Anchor como /32."
+
+  preserve_existing_resolver_rules:
+    type: boolean
+    required: true
+    title: "Preservar Regras DNS Existentes"
+  preserve_existing_anchor_attached_views:
+    type: boolean
+    required: true
+    title: "Preservar Private Views Existentes"
+
+  freeform_tags:
+    type: map
+    valueType: string_value
+    required: false
+    title: "Freeform Tags"
+  defined_tags:
+    type: map
+    valueType: string_value
+    required: false
+    title: "Defined Tags"
+  string_value:
+    type: string
+    visible: false

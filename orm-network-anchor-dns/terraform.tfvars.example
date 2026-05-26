@@ -1,0 +1,60 @@
+region               = "sa-saopaulo-1"
+hub_compartment_ocid = "ocid1.compartment.oc1..examplehub"
+
+resource_prefix       = "meh"
+hub_vcn_display_name  = "MEH_HUB_VCN"
+hub_vcn_cidr_block    = "172.20.0.0/24"
+hub_vcn_dns_label     = "mehhub"
+hub_drg_display_name  = "MEH_HUB_DRG"
+
+# Opcional: nomes dos LPGs e do attachment da VCN HUB no DRG.
+# anchor_to_hub_lpg_display_name  = "MEH_ANCHOR_TO_HUB_LPG"
+# exadata_to_hub_lpg_display_name = "MEH_EXADATA_TO_HUB_LPG"
+# hub_to_anchor_lpg_display_name  = "MEH_HUB_TO_ANCHOR_LPG"
+# hub_to_exadata_lpg_display_name = "MEH_HUB_TO_EXADATA_LPG"
+# hub_drg_attachment_display_name = "MEH_HUB_DRG_ATTACHMENT"
+
+anchor_compartment_ocid  = "ocid1.compartment.oc1..exampleanchorcompartment"
+anchor_vcn_id            = "ocid1.vcn.oc1.sa-saopaulo-1.exampleanchor"
+anchor_subnet_id         = "ocid1.subnet.oc1.sa-saopaulo-1.exampleanchorsubnet"
+exadata_compartment_ocid = "ocid1.compartment.oc1..exampleexacompartment"
+exadata_vcn_id           = "ocid1.vcn.oc1.sa-saopaulo-1.exampleexa"
+exadata_client_subnet_id = "ocid1.subnet.oc1.sa-saopaulo-1.exampleexaclient"
+
+# Modo simples: todos os dominios abaixo sao encaminhados para o mesmo DNS.
+customer_dns_server_ip = "172.19.1.4"
+customer_domains       = "bolinha.xyz, corp.example.com"
+
+# Regras adicionais: no Resource Manager, use o botao Add para repetir os campos
+# de dominios e IP DNS destino.
+# additional_customer_dns_forward_rules = [
+#   {
+#     domains        = "lab.example.com, branch.example.com"
+#     destination_ip = "172.19.1.5"
+#   },
+#   {
+#     domains        = "dmz.example.com"
+#     destination_ip = "172.19.1.6"
+#   }
+# ]
+
+# Opcional: use o CIDR da subnet client do Exadata se quiser ser explicito.
+exadata_dns_source_cidrs = "10.0.1.0/24"
+
+# Opcional: controle explicito dos NSGs DNS por tenancy.
+# anchor_listener_allowed_source_cidrs      = "172.19.1.4/32, 10.0.1.0/24"
+# anchor_forward_allowed_destination_cidrs  = "172.19.1.4/32"
+# exadata_forward_allowed_destination_cidrs = "172.19.0.91/32"
+
+# Opcional: se o endpoint do Exadata ou os NSGs ja existirem, informe os OCIDs/IPs.
+# create_exadata_forward_endpoint = false
+# exadata_forward_endpoint_name   = "Forwarding_endpoint"
+# exadata_forwarder_ip            = "10.0.1.100"
+# anchor_listener_nsg_id          = "ocid1.networksecuritygroup.oc1..exampleanchorlistener"
+# anchor_forward_nsg_id           = "ocid1.networksecuritygroup.oc1..exampleanchorforwarder"
+# exadata_forward_nsg_id          = "ocid1.networksecuritygroup.oc1..exampleexaforwarder"
+
+freeform_tags = {
+  managed-by = "oci-resource-manager"
+  topology   = "network-anchor-dns"
+}
